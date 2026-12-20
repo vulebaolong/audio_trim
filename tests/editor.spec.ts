@@ -332,7 +332,11 @@ test('AudioTrim pins the entire player and moves the dB guide without changing e
   await expect(page.locator('.brand')).toHaveText('AudioTrim')
   await upload(page, 'quiet.wav')
   await expect(summary(page).last()).toHaveText('2,4 giây')
-  await expect(page.locator('.file-head button')).toHaveText('Đổi tệp')
+  await expect(page.getByRole('heading', { name: 'Cắt khoảng lặng', exact: true })).toHaveCount(0)
+  const actions = page.locator('.file-head button')
+  await expect(actions).toHaveText(['Đổi tệp', '', '', 'Tải về máy'])
+  await expect(actions.nth(1)).toHaveAccessibleName('Hoàn tác')
+  await expect(actions.nth(2)).toHaveAccessibleName('Làm lại')
   await expect(page.locator('.cut-controls dd')).toHaveCount(3)
   await expect(button(page, 'Cài đặt tìm khoảng lặng')).toHaveText('')
   await button(page, 'Cài đặt tìm khoảng lặng').click()
@@ -347,9 +351,11 @@ test('AudioTrim pins the entire player and moves the dB guide without changing e
   await expect(summary(page).last()).toHaveText('2,4 giây')
   await button(page, 'Phóng to').click()
   const player = page.getByRole('region', { name: 'Trình phát âm thanh' })
+  const header = page.getByRole('banner')
   const apply = button(page, 'Đặt lại thông số ban đầu')
   for (const [width, height] of [
     [1280, 720],
+    [1001, 458],
     [768, 850],
     [375, 740],
     [320, 568],
@@ -362,10 +368,24 @@ test('AudioTrim pins the entire player and moves the dB guide without changing e
         await apply.evaluate((el) => el.scrollIntoView({ block: 'center' }))
         const panel = (await player.boundingBox())!
         const action = (await apply.boundingBox())!
-        return panel.y === 0 && action.y > panel.height && action.y + action.height <= height
+        const bar = (await header.boundingBox())!
+        return bar.y === 0 && panel.y === bar.height &&
+          action.y > panel.y + panel.height && action.y + action.height <= height
       })
       .toBe(true)
     await expect(player).toBeInViewport({ ratio: 1 })
+    const content = player.locator('.player-content')
+    await expect(content).toHaveCSS('overflow-y', 'visible')
+    await expect.poll(() => content.evaluate((el) => el.scrollHeight - el.clientHeight), {
+      message: `Player height at ${width} × ${height}`,
+    }).toBeLessThanOrEqual(1)
+    const help = (await button(page, 'Hướng dẫn').boundingBox())!
+    expect(help.y).toBeGreaterThanOrEqual(6)
+    expect((await header.boundingBox())!.height - help.y - help.height).toBeGreaterThanOrEqual(6)
+    if (width === 1001) {
+      await expect(player.locator('.detect span')).toBeVisible()
+      await expect(player.locator('.play span')).toBeVisible()
+    }
     for (const section of ['.file-head', '.cut-controls', '.wave-frame', '.transport']) {
       await expect(player.locator(section)).toBeInViewport({ ratio: 1 })
     }

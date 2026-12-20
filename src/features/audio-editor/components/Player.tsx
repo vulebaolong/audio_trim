@@ -1,15 +1,18 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import {
   ArrowLeftRight,
+  Download,
   FileAudio,
   LoaderCircle,
   Maximize,
   Pause,
   Play,
+  Redo2,
   ScanLine,
   SlidersHorizontal,
   SkipBack,
   SkipForward,
+  Undo2,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
@@ -26,7 +29,14 @@ export interface Playback {
   skip(seconds: number): void
 }
 
-export function Player({ editor, choose, ref }: { editor: Editor; choose: () => void; ref: Ref<Playback> }) {
+interface PlayerProps {
+  editor: Editor
+  choose: () => void
+  onExport: () => void
+  ref: Ref<Playback>
+}
+
+export function Player({ editor, choose, onExport, ref }: PlayerProps) {
   const { current, track, preview, setPreview, busy, cancel, editedDuration, selected } = editor
   const { container, playing, time, wave, zoom, maxZoom, adjustZoom, play, scale } = useWaveform(editor)
   const [dragging, setDragging] = useState(false)
@@ -93,9 +103,20 @@ export function Player({ editor, choose, ref }: { editor: Editor; choose: () => 
                   {track.file.name}
                 </h2>
               </div>
-              <button className="button outline-button compact" onClick={choose}>
-                <ArrowLeftRight /> Đổi tệp
-              </button>
+              <div className="edit-actions">
+                <button className="button outline-button compact" onClick={choose}>
+                  <ArrowLeftRight /> Đổi tệp
+                </button>
+                <IconButton label="Hoàn tác" disabled={!!busy || !editor.canUndo} onClick={() => editor.step(true)}>
+                  <Undo2 />
+                </IconButton>
+                <IconButton label="Làm lại" disabled={!!busy || !editor.canRedo} onClick={() => editor.step(false)}>
+                  <Redo2 />
+                </IconButton>
+                <button className="button primary download" onClick={onExport} disabled={!!busy || !editedDuration}>
+                  <Download /> Tải về máy
+                </button>
+              </div>
             </div>
             <div className="cut-controls">
               <button

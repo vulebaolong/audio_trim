@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, CircleHelp, Download, Moon, Sun, Redo2, Undo2, X } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AlertCircle, CircleHelp, Download, Moon, Sun, X } from 'lucide-react'
 import { IconButton, Modal } from './components/Controls'
 import { Detection } from './features/audio-editor/components/Detection'
 import { Player, type Playback } from './features/audio-editor/components/Player'
@@ -42,6 +42,21 @@ export default function App() {
   const editor = useEditor()
   const input = useRef<HTMLInputElement>(null)
   const player = useRef<Playback>(null)
+  const header = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const bar = header.current
+    if (!bar) return
+    const root = document.documentElement
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty('--header-height', bar.offsetHeight + 'px')
+    })
+    observer.observe(bar, { box: 'border-box' })
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--header-height')
+    }
+  }, [])
+
   const [light, setLight] = useState(document.documentElement.dataset.theme === 'light')
   function toggleTheme() {
     const theme = light ? 'dark' : 'light'
@@ -93,7 +108,7 @@ export default function App() {
 
   return (
     <>
-      <header className="top-bar">
+      <header ref={header} className="top-bar">
         <div className="shell flex h-full items-center justify-between">
           <div className="brand">
             <img width="40" height="40" src="/favicon.svg" alt="" />
@@ -114,34 +129,7 @@ export default function App() {
         </div>
       </header>
       <main className={track ? 'shell editor' : 'shell welcome'}>
-        {track ? (
-          <div className="toolbar">
-            <h1>Cắt khoảng lặng</h1>
-            <div className="edit-actions">
-              <button
-                className="button outline-button"
-                disabled={!!busy || !editor.canUndo}
-                onClick={() => editor.step(true)}
-              >
-                <Undo2 /> Hoàn tác
-              </button>
-              <button
-                className="button outline-button"
-                disabled={!!busy || !editor.canRedo}
-                onClick={() => editor.step(false)}
-              >
-                <Redo2 /> Làm lại
-              </button>
-              <button
-                className="button primary download"
-                onClick={() => setExportOpen(true)}
-                disabled={!!busy || !editedDuration}
-              >
-                <Download /> Tải về máy
-              </button>
-            </div>
-          </div>
-        ) : (
+        {!track && (
           <div className="intro">
             <h1>Cắt khoảng lặng tự động</h1>
             <p>Rút ngắn bản ghi bằng cách bỏ những đoạn không có tiếng.</p>
@@ -173,7 +161,7 @@ export default function App() {
             </IconButton>
           </div>
         )}
-        <Player ref={player} editor={editor} choose={choose} />
+        <Player ref={player} editor={editor} choose={choose} onExport={() => setExportOpen(true)} />
         {track ? (
           <div inert={!!busy} className="lower-panels">
             <Detection editor={editor} />
