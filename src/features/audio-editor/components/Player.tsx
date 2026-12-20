@@ -43,6 +43,9 @@ export function Player({ editor, choose, onExport, ref }: PlayerProps) {
   const disabled = !wave || !!busy
   const duration = current?.duration ?? 0
   const { threshold } = editor.settings
+  const filename = track?.file.name ?? ''
+  const dot = filename.lastIndexOf('.')
+  const extensionStart = dot > 0 ? dot : filename.length
   const metadata = track
     ? fileSize(track.file.size) + ' · ' + (track.source.sampleRate / 1000).toLocaleString('vi-VN') + ' kHz'
     : ''
@@ -99,9 +102,13 @@ export function Player({ editor, choose, onExport, ref }: PlayerProps) {
             <div className="file-head">
               <div className="file-name flex min-w-0 items-center gap-3">
                 <FileAudio className="text-brand" size={24} />
-                <h2 className="truncate" title={track.file.name + ' · ' + metadata}>
-                  {track.file.name}
-                </h2>
+                <div className="min-w-0">
+                  <h2 className="flex" title={filename} aria-label={filename}>
+                    <span className="truncate">{filename.slice(0, extensionStart)}</span>
+                    <span className="shrink-0">{filename.slice(extensionStart)}</span>
+                  </h2>
+                  <p className="file-meta">{metadata}</p>
+                </div>
               </div>
               <div className="edit-actions">
                 <button className="button outline-button compact" onClick={choose}>
@@ -228,7 +235,6 @@ export function Player({ editor, choose, onExport, ref }: PlayerProps) {
                 <span className="total-time"> / {timeLabel(duration)}</span>
               </div>
             </div>
-            <p className="file-meta">{metadata}</p>
             <div className="zoom flex items-center gap-2">
               <IconButton
                 label="Thu nhỏ"

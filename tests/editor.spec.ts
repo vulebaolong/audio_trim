@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -325,6 +325,31 @@ test('Vietnamese guidance, large controls and keyboard navigation on a small scr
   await button(page, 'Tải về máy').click()
   await expect(page.getByRole('dialog')).toContainText('Tệp gốc vẫn được giữ nguyên')
   await button(page, 'Đóng').click()
+})
+
+test('long filenames keep their extension and metadata visible in the player header', async ({ page }) => {
+  const name = 'Bản ghi cuộc họp. tháng 12 '.repeat(6) + 'phiên cuối.WAV'
+  await page.locator('input[type=file]').setInputFiles({
+    name, mimeType: 'audio/wav', buffer: readFileSync(file('cuts.wav')),
+  })
+  await expect(count(page)).toHaveText('3')
+  const title = page.locator('.file-name h2')
+  const stem = title.locator('span').first()
+  const suffix = title.locator('span').last()
+  const meta = page.locator('.file-name .file-meta')
+  await expect(title).toHaveAttribute('title', name)
+  await expect(stem).toHaveCSS('text-overflow', 'ellipsis')
+  await expect(suffix).toHaveText('.WAV')
+  await expect(meta).toContainText('MB · 48 kHz')
+  for (const width of [1280, 768, 320]) {
+    await page.setViewportSize({ width, height: 720 })
+    expect(await stem.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+    await expect(suffix).toBeInViewport({ ratio: 1 })
+    await expect(meta).toBeVisible()
+    const heading = (await title.boundingBox())!
+    expect((await meta.boundingBox())!.y).toBeGreaterThanOrEqual(heading.y + heading.height)
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width)
+  }
 })
 
 test('AudioTrim pins the entire player and moves the dB guide without changing edits', async ({ page }) => {
