@@ -1,0 +1,11 @@
+AGENTS.md
+tests
+test-results
+playwright-report
+*.wav
+*.mp3
+*.m4a
+*.flac
+
+dist
+.env*
